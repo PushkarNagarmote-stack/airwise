@@ -33,6 +33,9 @@ def test_health_endpoint_returns_ok() -> None:
     data = response.json()
     assert data["status"] == "ok"
     assert "version" in data
+    assert response.headers.get("x-content-type-options") == "nosniff"
+    assert response.headers.get("x-frame-options") == "DENY"
+    assert response.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
 
 
 def test_cors_allows_configured_origin_and_blocks_others() -> None:

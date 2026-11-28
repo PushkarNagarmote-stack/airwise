@@ -162,6 +162,7 @@ async def geocode_location(
 
 
 def _normalize_pollutant_key(raw_name: str) -> PollutantName | None:
+    """Normalize provider pollutant identifiers (e.g. 'pm2.5', 'PM_25') to PollutantName."""
     key = raw_name.strip().lower().replace(".", "").replace("_", "")
     mapping: dict[str, PollutantName] = {
         "pm25": "pm25",
@@ -180,6 +181,7 @@ def _build_air_reading(
     pollutants: Pollutants,
     now: datetime | None = None,
 ) -> AirReading:
+    """Compute IND-AQI and construct a normalized AirReading response model."""
     aqi, category, dominant = calculate_aqi(pollutants)
     return AirReading(
         station=station,
@@ -295,6 +297,7 @@ async def fetch_from_openaq(
 
 
 def _parse_cpcb_timestamp(raw: str | None) -> datetime | None:
+    """Parse CPCB IST timestamp formats into a UTC-aware datetime."""
     if not raw or not raw.strip():
         return None
     cleaned = raw.strip()

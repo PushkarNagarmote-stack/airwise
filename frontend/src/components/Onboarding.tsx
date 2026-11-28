@@ -294,7 +294,7 @@ export function Onboarding({ initialLocation, initialProfile, onSubmit }: Onboar
                   <span className="material-symbols-outlined text-[20px] text-[#00626a]">tips_and_updates</span>
                 </div>
                 <div className="text-xs">
-                  <h4 className="font-bold text-[#131b2e]">Auto-Syncing Weather &amp; Wind</h4>
+                  <h3 className="font-bold text-[#131b2e]">Auto-Syncing Weather &amp; Wind</h3>
                   <p className="text-[#3e494a] mt-0.5">AirWise triangulates nearby CPCB monitoring stations for pinpoint accuracy in your locality.</p>
                 </div>
               </div>
@@ -334,7 +334,10 @@ export function Onboarding({ initialLocation, initialProfile, onSubmit }: Onboar
                         <span>{locating ? 'Detecting…' : 'Use Current GPS'}</span>
                       </button>
                       <div className="relative flex-1">
-                        <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-[#3e494a] text-[20px] pointer-events-none">search</span>
+                        <label htmlFor="city-input" className="sr-only">
+                          City or neighborhood
+                        </label>
+                        <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-[#3e494a] text-[20px] pointer-events-none" aria-hidden="true">search</span>
                         <input
                           id="city-input"
                           list="indian-cities"
@@ -353,6 +356,9 @@ export function Onboarding({ initialLocation, initialProfile, onSubmit }: Onboar
                     {geoStatus && <p role="status" className="text-xs text-[#3e494a] mb-3">{geoStatus}</p>}
                     {/* Locality */}
                     <div className="mb-4">
+                      <label htmlFor="locality-input" className="sr-only">
+                        Locality or neighbourhood (optional)
+                      </label>
                       <input
                         id="locality-input"
                         type="text"
@@ -420,6 +426,7 @@ export function Onboarding({ initialLocation, initialProfile, onSubmit }: Onboar
                           <button
                             key={opt.value}
                             type="button"
+                            aria-pressed={isActive}
                             onClick={() => toggleMember(opt.value)}
                             className={`relative rounded-xl p-3.5 border-2 text-left transition-all cursor-pointer select-none hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00626a] ${
                               isActive
@@ -453,6 +460,7 @@ export function Onboarding({ initialLocation, initialProfile, onSubmit }: Onboar
                             <button
                               key={opt.value}
                               type="button"
+                              aria-pressed={isActive}
                               onClick={() => toggleSensitivity(opt.value)}
                               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
                                 isActive
@@ -491,6 +499,7 @@ export function Onboarding({ initialLocation, initialProfile, onSubmit }: Onboar
                           <button
                             key={opt.value}
                             type="button"
+                            aria-pressed={profile.commute === opt.value}
                             onClick={() => setProfile((p) => ({ ...p, commute: opt.value }))}
                             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
                               profile.commute === opt.value

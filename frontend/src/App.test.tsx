@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import type { PlanResponse } from './types';
 
 function mockPlanResponse(overrides?: Partial<PlanResponse>): PlanResponse {
@@ -235,10 +236,102 @@ describe('AirWise App', () => {
     await user.click(screen.getByText('Add to Routine'));
     expect(screen.getByText('1/3 Done')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'हि' }));
+    await user.click(screen.getByRole('button', { name: /Hindi/i }));
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
     expect(document.documentElement.lang).toBe('hi');
+  });
+
+  it('copies formatted plan to clipboard when Share Plan is clicked', async () => {
+    const user = userEvent.setup();
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify(mockPlanResponse()), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: /Continue/i }));
+    await user.click(screen.getByRole('button', { name: /Continue/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Activate Family Air Protection Plan/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Share Plan/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Share Plan/i }));
+    await waitFor(() => {
+      expect(writeTextMock).toHaveBeenCalledTimes(1);
+    });
+    expect(writeTextMock.mock.calls[0][0]).toContain('AirWise Daily Plan');
+    expect(screen.getByText('Copied!')).toBeInTheDocument();
+  });
+
+  it('allows navigating back in onboarding and retrying after transient API error', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'upstream_error', detail: 'Temporary outage.' }), {
+          status: 502,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(mockPlanResponse()), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: /Continue/i }));
+    expect(screen.getByText(/Who are we protecting/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Back/i }));
+    expect(screen.getByText(/Primary Household Location/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Continue/i }));
+    await user.click(screen.getByRole('button', { name: /Continue/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Activate Family Air Protection Plan/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Your AirWise Daily Guide/i })).toBeInTheDocument();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders ErrorBoundary fallback when a child component throws', () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    function Bomb(): never {
+      throw new Error('Test render failure');
+    }
+
+    render(
+      <ErrorBoundary>
+        <Bomb />
+      </ErrorBoundary>,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/Something went wrong/i);
+    expect(screen.getByRole('button', { name: /Reload page/i })).toBeInTheDocument();
+    consoleSpy.mockRestore();
   });
 });
