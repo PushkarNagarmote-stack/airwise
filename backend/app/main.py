@@ -1,5 +1,9 @@
 """FastAPI application entrypoint for AirWise."""
 
+import logging
+from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -13,16 +17,31 @@ from app.routers.plan import router as plan_router
 from app.services.air_client import AirQualityService
 from app.services.gemini import GeminiAdvisor
 
+logger = logging.getLogger(__name__)
+
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     resolved_settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+        logger.info(
+            "%s v%s started. Gemini model: %s. CORS origins: %s.",
+            resolved_settings.app_name,
+            resolved_settings.app_version,
+            resolved_settings.gemini_model,
+            resolved_settings.allowed_origins,
+        )
+        yield
+        logger.info("%s shutting down.", resolved_settings.app_name)
 
     application = FastAPI(
         title=resolved_settings.app_name,
         version=resolved_settings.app_version,
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
+        lifespan=lifespan,
     )
 
     # Restrict CORS to configured frontend origin(s) without wildcard credentials.

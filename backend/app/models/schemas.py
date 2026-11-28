@@ -18,6 +18,7 @@ class HealthResponse(BaseModel):
     """Response payload for GET /api/health."""
 
     status: Literal["ok"] = "ok"
+    version: str = "0.2.0"
 
 
 class ErrorResponse(BaseModel):

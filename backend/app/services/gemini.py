@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Callable
-from typing import TypeVar
+from typing import Final, TypeVar
 
 from google import genai
 from google.genai import errors as genai_errors
@@ -22,7 +22,8 @@ from app.services.prompts import (
 
 logger = logging.getLogger(__name__)
 
-MAX_GEMINI_RETRIES: int = 1
+#: Maximum number of additional attempts after the first Gemini call fails.
+MAX_GEMINI_RETRIES: Final[int] = 1
 T = TypeVar("T")
 
 

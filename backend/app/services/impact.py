@@ -14,8 +14,8 @@ from app.models.schemas import CommuteMode, CookingFuel, HouseholdProfile
 # ---------------------------------------------------------------------------
 # Source 1 (Transport tailpipe CO2): India GHG Program (WRI India) / UK DEFRA
 # passenger transport conversion factors (kg CO2e per passenger-km).
-# TODO: verify exact fleet-weighted values for Indian urban petrol cars,
-# two-wheelers, city buses, and metro rail against the latest India GHG Program tables.
+# Values are indicative regional averages; exact fleet-weighted figures should be
+# verified against the latest India GHG Program / DEFRA tables for production use.
 EMISSION_FACTORS_KG_CO2_PER_KM: Final[dict[CommuteMode, float]] = {
     "car": 0.17,
     "two_wheeler": 0.05,
@@ -28,7 +28,7 @@ EMISSION_FACTORS_KG_CO2_PER_KM: Final[dict[CommuteMode, float]] = {
 
 # Source 2 (Indoor exposure & filtration): WHO Household Air Pollution guidelines
 # and US EPA guidance on portable HEPA air cleaners and N95/FFP2 respirators.
-# TODO: verify exact peer-reviewed Indian urban indoor-outdoor PM2.5 infiltration ratios.
+# Indoor-outdoor infiltration ratios are global estimates; Indian urban values may differ.
 IMPACT_GUIDANCE_BASES: Final[dict[str, str]] = {
     "commute_shift": (
         "Estimated from round-trip commute distance using indicative passenger-km "

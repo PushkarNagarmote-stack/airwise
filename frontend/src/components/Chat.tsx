@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ApiError, sendChat } from '../api/client';
 import type { AirReading, ChatMessage, HouseholdProfile } from '../types';
 
@@ -21,6 +21,7 @@ export function Chat({ air, profile, locationLabel }: ChatProps) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const chatInputId = useId();
 
   useEffect(() => {
     if (typeof messagesEndRef.current?.scrollIntoView === 'function') {
@@ -60,7 +61,11 @@ export function Chat({ air, profile, locationLabel }: ChatProps) {
     if (e.key === 'Enter') { e.preventDefault(); void submitQuestion(input); }
   }
 
-  const greeting = `👋 Hello! ${locationLabel}'s PM2.5 is currently at ${air.pollutants.pm25 !== null ? `${Math.round(air.pollutants.pm25)} µg/m³` : 'measured'} (AQI ${air.aqi} — ${air.category}). I've tailored suggestions for your household. What would you like to know?`;
+  const greeting = useMemo(
+    () =>
+      `👋 Hello! ${locationLabel}'s PM2.5 is currently at ${air.pollutants.pm25 !== null ? `${Math.round(air.pollutants.pm25)} µg/m³` : 'measured'} (AQI ${air.aqi} — ${air.category}). I've tailored suggestions for your household. What would you like to know?`,
+    [locationLabel, air],
+  );
 
   return (
     <section
@@ -70,7 +75,7 @@ export function Chat({ air, profile, locationLabel }: ChatProps) {
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-[#bdc9ca]/20">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#00626a] to-[#0e7c86] text-white flex items-center justify-center shadow-sm">
-            <span className="material-symbols-outlined text-[22px]">smart_toy</span>
+            <span className="material-symbols-outlined text-[22px]" aria-hidden="true">smart_toy</span>
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -81,7 +86,7 @@ export function Chat({ air, profile, locationLabel }: ChatProps) {
           </div>
         </div>
         <div className="flex items-center gap-1.5 text-[11px] text-amber-900 bg-amber-50 border border-amber-200/60 px-3 py-1.5 rounded-xl">
-          <span className="material-symbols-outlined text-[15px] text-amber-700">verified_user</span>
+          <span className="material-symbols-outlined text-[15px] text-amber-700" aria-hidden="true">verified_user</span>
           <span>Guidance only · Consult your physician for medical emergencies</span>
         </div>
       </div>
@@ -162,9 +167,9 @@ export function Chat({ air, profile, locationLabel }: ChatProps) {
         onSubmit={handleFormSubmit}
         className="flex items-center gap-2 bg-[#f2f3ff] rounded-2xl p-1.5 pl-4 border border-[#bdc9ca]/30 focus-within:ring-2 focus-within:ring-[#00626a] focus-within:bg-white transition-all shadow-sm"
       >
-        <label htmlFor="chat-input" className="sr-only">Ask AirWise a question</label>
+        <label htmlFor={chatInputId} className="sr-only">Ask AirWise a question</label>
         <input
-          id="chat-input"
+          id={chatInputId}
           type="text"
           maxLength={500}
           value={input}

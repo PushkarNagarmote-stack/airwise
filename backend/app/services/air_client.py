@@ -32,8 +32,7 @@ MAX_HTTP_RETRIES: Final[int] = 1
 class ProviderConfigError(UpstreamServiceError):
     """Raised when an air quality provider requires an unconfigured API key."""
 
-    def __init__(self, message: str) -> None:
-        super().__init__(message)
+    # Inherits UpstreamServiceError.__init__ directly; no override needed.
 
 
 @dataclass(frozen=True)

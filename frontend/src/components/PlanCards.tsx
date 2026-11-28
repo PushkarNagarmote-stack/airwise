@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { AirReading, DailyPlan, PlanItem } from '../types';
 import { ImpactBadge } from './ImpactBadge';
 import { StateBanner } from './StateBanner';
@@ -21,29 +21,32 @@ export function PlanCards({ plan, generatedBy, air }: PlanCardsProps) {
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
 
-  const sections: SectionConfig[] = [
-    {
-      key: 'routine',
-      heading: 'Routine',
-      items: plan.routine,
-      icon: 'schedule',
-      actionVerb: 'Add to Routine',
-    },
-    {
-      key: 'indoor_air',
-      heading: 'Indoor Air',
-      items: plan.indoor_air,
-      icon: 'air_purifier_gen',
-      actionVerb: 'Mark Applied',
-    },
-    {
-      key: 'swaps',
-      heading: 'Greener Swaps',
-      items: plan.swaps,
-      icon: 'eco',
-      actionVerb: 'Commit Swap',
-    },
-  ];
+  const sections: SectionConfig[] = useMemo(
+    () => [
+      {
+        key: 'routine',
+        heading: 'Routine',
+        items: plan.routine,
+        icon: 'schedule',
+        actionVerb: 'Add to Routine',
+      },
+      {
+        key: 'indoor_air',
+        heading: 'Indoor Air',
+        items: plan.indoor_air,
+        icon: 'air_purifier_gen',
+        actionVerb: 'Mark Applied',
+      },
+      {
+        key: 'swaps',
+        heading: 'Greener Swaps',
+        items: plan.swaps,
+        icon: 'eco',
+        actionVerb: 'Commit Swap',
+      },
+    ],
+    [plan],
+  );
 
   const totalItems = sections.reduce((acc, sec) => acc + sec.items.length, 0);
   const completedCount = sections.reduce(

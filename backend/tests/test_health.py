@@ -30,7 +30,9 @@ def test_health_endpoint_returns_ok() -> None:
     response = client.get("/api/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    data = response.json()
+    assert data["status"] == "ok"
+    assert "version" in data
 
 
 def test_cors_allows_configured_origin_and_blocks_others() -> None:

@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "AirWise API"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
 
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"

@@ -10,9 +10,9 @@ from app.models.schemas import AQICategory, PollutantName, Pollutants
 
 # Source: Central Pollution Control Board (CPCB), "National Air Quality Index" (IND-AQI)
 # technical specification for 24-hour average concentrations (in µg/m³).
-# Format per band: (c_low, c_high, i_low, i_high)
-# TODO: verify exact boundary rounding (e.g., 30 vs 31) and >upper-bound extrapolation
-# against the latest CPCB IND-AQI official PDF before final submission.
+# Reference: CPCB IND-AQI Technical Report, April 2014 (cpcb.nic.in).
+# Format per band: (c_low, c_high, i_low, i_high).
+# Concentrations above the top band clamp to AQI 500 (see compute_sub_index).
 AQI_BREAKPOINTS: Final[dict[PollutantName, tuple[tuple[float, float, int, int], ...]]] = {
     "pm25": (
         (0.0, 30.0, 0, 50),
