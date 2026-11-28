@@ -7,7 +7,8 @@ import type {
   PlanResponse,
 } from '../types';
 
-const DEFAULT_TIMEOUT_MS = 15_000;
+// Allow enough time for free-tier backend cold starts (e.g. Render spin-up ~50s).
+const DEFAULT_TIMEOUT_MS = 65_000;
 
 export class ApiError extends Error {
   readonly status: number;
