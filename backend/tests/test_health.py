@@ -110,7 +110,7 @@ def test_error_handlers_map_domain_and_unexpected_errors() -> None:
 
     @app.get("/api/test-no-station")
     async def no_station_route() -> None:
-        raise StationNotFoundError()
+        raise StationNotFoundError
 
     @app.get("/api/test-crash")
     async def crash_route() -> None:

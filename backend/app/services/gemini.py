@@ -35,6 +35,7 @@ class GeminiAdvisor:
     """Thin, typed wrapper around the `google-genai` async client."""
 
     def __init__(self, settings: Settings) -> None:
+        """Initialise the advisor; creates a Gemini client only if an API key is configured."""
         self._settings = settings
         self._api_key = settings.gemini_api_key.strip()
         self._model = settings.gemini_model

@@ -21,6 +21,7 @@ class AirWiseError(Exception):
         error_code: str = "internal_error",
         headers: dict[str, str] | None = None,
     ) -> None:
+        """Initialise with message, HTTP status, error code, and optional response headers."""
         super().__init__(message)
         self.message = message
         self.status_code = status_code
@@ -32,6 +33,7 @@ class RateLimitError(AirWiseError):
     """Raised when a client exceeds the allowed request rate."""
 
     def __init__(self, retry_after_seconds: int = 60) -> None:
+        """Initialise with retry delay in seconds (minimum 1)."""
         super().__init__(
             "Too many requests, try again in a minute.",
             status_code=429,
@@ -47,6 +49,7 @@ class StationNotFoundError(AirWiseError):
         self,
         message: str = "No monitoring station near this location. Try a nearby city.",
     ) -> None:
+        """Initialise with an optional custom message."""
         super().__init__(message, status_code=404, error_code="no_station")
 
 
@@ -57,6 +60,7 @@ class UpstreamServiceError(AirWiseError):
         self,
         message: str = "Unable to reach external service right now. Please try again.",
     ) -> None:
+        """Initialise with an optional custom message."""
         super().__init__(message, status_code=502, error_code="upstream_error")
 
 

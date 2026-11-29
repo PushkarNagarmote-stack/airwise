@@ -14,7 +14,6 @@ router = APIRouter(prefix="/api", tags=["chat"])
 
 @router.post(
     "/chat",
-    response_model=ChatResponse,
     dependencies=[Depends(require_rate_limit)],
     summary="Answer a follow-up question grounded in current readings and profile",
 )

@@ -27,6 +27,7 @@ OPEN_METEO_AIR_URL: Final[str] = "https://air-quality-api.open-meteo.com/v1/air-
 
 OPENAQ_SEARCH_RADIUS_METERS: Final[int] = 25_000
 MAX_HTTP_RETRIES: Final[int] = 1
+HTTP_SERVER_ERROR_MIN: Final[int] = 500
 
 
 class ProviderConfigError(UpstreamServiceError):
@@ -96,7 +97,7 @@ async def _get_json_with_retry(
     for attempt in range(MAX_HTTP_RETRIES + 1):
         try:
             response = await client.get(url, params=params, headers=headers)
-            if response.status_code >= 500 and attempt < MAX_HTTP_RETRIES:
+            if response.status_code >= HTTP_SERVER_ERROR_MIN and attempt < MAX_HTTP_RETRIES:
                 continue
             response.raise_for_status()
             payload: dict[str, Any] = response.json()
@@ -196,6 +197,61 @@ def _build_air_reading(
     )
 
 
+def _extract_openaq_candidates(
+    locations: list[dict[str, Any]],
+    coords: Coordinates,
+) -> list[tuple[float, dict[str, Any]]]:
+    """Rank OpenAQ locations by great-circle distance from target coordinates."""
+    candidates: list[tuple[float, dict[str, Any]]] = []
+    for loc in locations:
+        loc_coords = loc.get("coordinates") or {}
+        if "latitude" not in loc_coords or "longitude" not in loc_coords:
+            continue
+        dist = haversine_km(
+            coords.lat,
+            coords.lon,
+            float(loc_coords["latitude"]),
+            float(loc_coords["longitude"]),
+        )
+        candidates.append((dist, loc))
+    candidates.sort(key=lambda pair: pair[0])
+    return candidates
+
+
+def _extract_openaq_sensor_map(location: dict[str, Any]) -> dict[int, PollutantName]:
+    """Map OpenAQ sensor IDs to normalized AirWise pollutant keys."""
+    sensor_map: dict[int, PollutantName] = {}
+    for sensor in location.get("sensors") or []:
+        param = (sensor.get("parameter") or {}).get("name", "")
+        normalized = _normalize_pollutant_key(str(param))
+        if normalized is not None and "id" in sensor:
+            sensor_map[int(sensor["id"])] = normalized
+    return sensor_map
+
+
+def _parse_openaq_measurements(
+    measurements: list[dict[str, Any]],
+    sensor_map: dict[int, PollutantName],
+) -> tuple[dict[PollutantName, float], list[datetime]]:
+    """Extract non-negative pollutant values and UTC timestamps from OpenAQ latest results."""
+    values: dict[PollutantName, float] = {}
+    timestamps: list[datetime] = []
+    for item in measurements:
+        sensor_id = item.get("sensorsId")
+        raw_val = item.get("value")
+        if sensor_id is None or raw_val is None:
+            continue
+        pollutant = sensor_map.get(int(sensor_id))
+        numeric_val = float(raw_val)
+        if pollutant is None or numeric_val < 0:
+            continue
+        values[pollutant] = numeric_val
+        ts = parse_iso_datetime((item.get("datetime") or {}).get("utc"))
+        if ts is not None:
+            timestamps.append(ts)
+    return values, timestamps
+
+
 async def fetch_from_openaq(
     client: httpx.AsyncClient,
     *,
@@ -220,36 +276,12 @@ async def fetch_from_openaq(
         provider_name="OpenAQ",
     )
 
-    locations = locations_data.get("results") or []
-    if not locations:
-        raise StationNotFoundError()
-
-    candidates: list[tuple[float, dict[str, Any]]] = []
-    for loc in locations:
-        loc_coords = loc.get("coordinates") or {}
-        if "latitude" not in loc_coords or "longitude" not in loc_coords:
-            continue
-        dist = haversine_km(
-            coords.lat,
-            coords.lon,
-            float(loc_coords["latitude"]),
-            float(loc_coords["longitude"]),
-        )
-        candidates.append((dist, loc))
-
+    candidates = _extract_openaq_candidates(locations_data.get("results") or [], coords)
     if not candidates:
-        raise StationNotFoundError()
-
-    candidates.sort(key=lambda pair: pair[0])
+        raise StationNotFoundError
 
     for distance_km, location in candidates[:3]:
-        sensor_map: dict[int, PollutantName] = {}
-        for sensor in location.get("sensors") or []:
-            param = (sensor.get("parameter") or {}).get("name", "")
-            normalized = _normalize_pollutant_key(str(param))
-            if normalized is not None and "id" in sensor:
-                sensor_map[int(sensor["id"])] = normalized
-
+        sensor_map = _extract_openaq_sensor_map(location)
         if not sensor_map or "id" not in location:
             continue
 
@@ -259,26 +291,10 @@ async def fetch_from_openaq(
             headers=headers,
             provider_name="OpenAQ",
         )
-        measurements = latest_data.get("results") or []
-        values: dict[PollutantName, float] = {}
-        timestamps: list[datetime] = []
-
-        for item in measurements:
-            sensor_id = item.get("sensorsId")
-            raw_val = item.get("value")
-            if sensor_id is None or raw_val is None:
-                continue
-            pollutant = sensor_map.get(int(sensor_id))
-            if pollutant is None:
-                continue
-            numeric_val = float(raw_val)
-            if numeric_val < 0:
-                continue
-            values[pollutant] = numeric_val
-            ts = parse_iso_datetime((item.get("datetime") or {}).get("utc"))
-            if ts is not None:
-                timestamps.append(ts)
-
+        values, timestamps = _parse_openaq_measurements(
+            latest_data.get("results") or [],
+            sensor_map,
+        )
         if not values:
             continue
 
@@ -293,7 +309,7 @@ async def fetch_from_openaq(
             now=now,
         )
 
-    raise StationNotFoundError()
+    raise StationNotFoundError
 
 
 def _parse_cpcb_timestamp(raw: str | None) -> datetime | None:
@@ -310,6 +326,61 @@ def _parse_cpcb_timestamp(raw: str | None) -> datetime | None:
         except ValueError:
             continue
     return parse_iso_datetime(cleaned)
+
+
+def _group_cpcb_records(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Group CPCB pollutant rows by station name, discarding invalid or negative values."""
+    grouped: dict[str, dict[str, Any]] = {}
+    for row in records:
+        station = str(row.get("station") or "").strip()
+        pollutant_id = _normalize_pollutant_key(str(row.get("pollutant_id") or ""))
+        if not station or pollutant_id is None:
+            continue
+
+        try:
+            value = float(row.get("avg_value"))  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            continue
+        if value < 0:
+            continue
+
+        entry = grouped.setdefault(
+            station,
+            {
+                "pollutants": {},
+                "timestamps": [],
+                "lat": row.get("latitude"),
+                "lon": row.get("longitude"),
+            },
+        )
+        entry["pollutants"][pollutant_id] = value
+        parsed_ts = _parse_cpcb_timestamp(row.get("last_update"))
+        if parsed_ts is not None:
+            entry["timestamps"].append(parsed_ts)
+    return grouped
+
+
+def _select_nearest_cpcb_station(
+    grouped: dict[str, dict[str, Any]],
+    coords: Coordinates,
+) -> tuple[str, float, dict[str, Any]]:
+    """Pick the CPCB station closest to the requested coordinates."""
+    best_station = ""
+    best_distance = float("inf")
+    best_entry: dict[str, Any] | None = None
+    for station_name, entry in grouped.items():
+        try:
+            dist = haversine_km(coords.lat, coords.lon, float(entry["lat"]), float(entry["lon"]))
+        except (TypeError, ValueError):
+            dist = 0.0
+        if dist < best_distance:
+            best_distance = dist
+            best_station = station_name
+            best_entry = entry
+
+    if best_entry is None or not best_entry["pollutants"]:
+        raise StationNotFoundError
+    return best_station, best_distance, best_entry
 
 
 async def fetch_from_cpcb(
@@ -338,59 +409,11 @@ async def fetch_from_cpcb(
     )
 
     records = data.get("records") or []
-    if not records:
-        raise StationNotFoundError()
-
-    grouped: dict[str, dict[str, Any]] = {}
-    for row in records:
-        station = str(row.get("station") or "").strip()
-        pollutant_id = _normalize_pollutant_key(str(row.get("pollutant_id") or ""))
-        if not station or pollutant_id is None:
-            continue
-
-        raw_avg = row.get("avg_value")
-        try:
-            value = float(raw_avg)
-        except (TypeError, ValueError):
-            continue
-        if value < 0:
-            continue
-
-        entry = grouped.setdefault(
-            station,
-            {
-                "pollutants": {},
-                "timestamps": [],
-                "lat": row.get("latitude"),
-                "lon": row.get("longitude"),
-            },
-        )
-        entry["pollutants"][pollutant_id] = value
-        parsed_ts = _parse_cpcb_timestamp(row.get("last_update"))
-        if parsed_ts is not None:
-            entry["timestamps"].append(parsed_ts)
-
+    grouped = _group_cpcb_records(records)
     if not grouped:
-        raise StationNotFoundError()
+        raise StationNotFoundError
 
-    best_station = ""
-    best_distance = float("inf")
-    best_entry: dict[str, Any] | None = None
-    for station_name, entry in grouped.items():
-        try:
-            s_lat = float(entry["lat"])
-            s_lon = float(entry["lon"])
-            dist = haversine_km(coords.lat, coords.lon, s_lat, s_lon)
-        except (TypeError, ValueError):
-            dist = 0.0
-        if dist < best_distance:
-            best_distance = dist
-            best_station = station_name
-            best_entry = entry
-
-    if best_entry is None or not best_entry["pollutants"]:
-        raise StationNotFoundError()
-
+    best_station, best_distance, best_entry = _select_nearest_cpcb_station(grouped, coords)
     measured_at = (
         max(best_entry["timestamps"]) if best_entry["timestamps"] else (now or datetime.now(UTC))
     )
@@ -600,7 +623,7 @@ class AirQualityService:
         if has_no_station and (
             all(isinstance(err, StationNotFoundError) for err in errors) or not use_modeled_fallback
         ):
-            raise StationNotFoundError()
+            raise StationNotFoundError
         raise UpstreamServiceError(
             "Unable to fetch live air quality readings right now. Please try again."
         )

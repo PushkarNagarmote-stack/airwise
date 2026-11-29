@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["health"])
 
 
-@router.get("/health", response_model=HealthResponse, summary="Health check")
+@router.get("/health", summary="Health check")
 async def health_check(request: Request) -> HealthResponse:
     """Return service health status and version for liveness probes."""
     logger.debug("Health check requested from %s", request.client)

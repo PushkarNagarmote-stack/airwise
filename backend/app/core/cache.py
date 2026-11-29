@@ -12,6 +12,7 @@ class TTLStore(Generic[T]):
     """Bounded, thread-safe TTL cache backed by `cachetools.TTLCache`."""
 
     def __init__(self, maxsize: int = 256, ttl_seconds: int = 600) -> None:
+        """Initialise cache with given capacity and TTL."""
         self._cache: TTLCache[str, T] = TTLCache(maxsize=maxsize, ttl=ttl_seconds)
         self._lock = Lock()
 
@@ -31,5 +32,6 @@ class TTLStore(Generic[T]):
             self._cache.clear()
 
     def __len__(self) -> int:
+        """Return the number of live (unexpired) entries."""
         with self._lock:
             return len(self._cache)

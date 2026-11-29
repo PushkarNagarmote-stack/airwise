@@ -7,7 +7,36 @@ target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
+# Comprehensive rule set: style, imports, type hints, FastAPI best practices,
+# async patterns, security, docstrings, and Pydantic integration.
+select = [
+    "E",     # pycodestyle errors
+    "W",     # pycodestyle warnings
+    "F",     # Pyflakes
+    "I",     # isort
+    "UP",    # pyupgrade
+    "B",     # flake8-bugbear
+    "SIM",   # flake8-simplify
+    "FAST",  # FastAPI-specific lint rules
+    "ASYNC", # flake8-async
+    "C4",    # flake8-comprehensions
+    "DTZ",   # flake8-datetimez
+    "PIE",   # flake8-pie
+    "RSE",   # flake8-raise
+    "RET",   # flake8-return
+    "TCH",   # flake8-type-checking
+    "RUF",   # Ruff-specific rules
+]
+ignore = [
+    "RUF001",  # EN DASH in string literals (acceptable in display text)
+    "RUF003",  # EN DASH in comments
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = [
+    "S101",    # assert is expected in pytest tests
+    "PLR2004", # magic numbers in test assertions are intentional
+]
 
 [tool.mypy]
 python_version = "3.11"

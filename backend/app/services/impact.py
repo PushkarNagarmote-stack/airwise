@@ -5,9 +5,18 @@ below so every impact claim is transparent, auditable, and clearly marked as an
 estimate.
 """
 
-from typing import Final
+from __future__ import annotations
 
-from app.models.schemas import CommuteMode, CookingFuel, HouseholdProfile
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from app.models.schemas import CommuteMode, CookingFuel, HouseholdProfile
+
+# ---------------------------------------------------------------------------
+# Shared numeric thresholds
+# ---------------------------------------------------------------------------
+#: Minimum daily CO2 saving (kg) to report a range instead of a qualitative label.
+_MIN_REPORTABLE_SAVING_KG: Final[float] = 0.1
 
 # ---------------------------------------------------------------------------
 # SOURCED IMPACT CONSTANTS BLOCK
@@ -58,7 +67,7 @@ def estimate_commute_swap_impact(commute: CommuteMode, commute_km: float) -> tup
         saved_kg = max(0.0, round_trip_km * (current_factor - transit_factor))
         low = round(saved_kg * 0.8, 1)
         high = round(saved_kg * 1.2, 1)
-        if high < 0.1:
+        if high < _MIN_REPORTABLE_SAVING_KG:
             return (
                 "Est. small CO2 & tailpipe reduction",
                 IMPACT_GUIDANCE_BASES["commute_shift"],
@@ -101,7 +110,10 @@ def estimate_cooking_impact(cooking: CookingFuel) -> tuple[str, str]:
     )
 
 
-def estimate_indoor_protection_impact(has_purifier: bool, has_ac: bool) -> tuple[str, str]:
+def estimate_indoor_protection_impact(
+    has_purifier: bool,
+    has_ac: bool,
+) -> tuple[str, str]:
     """Return `(short_estimate, basis)` for indoor particle control."""
     if has_purifier:
         return (
@@ -111,8 +123,10 @@ def estimate_indoor_protection_impact(has_purifier: bool, has_ac: bool) -> tuple
     if has_ac:
         return (
             "Est. limits outdoor smog infiltration",
-            "Recirculation mode with cleaned filters reduces outdoor particle entry "
-            "compared with open windows.",
+            (
+                "Recirculation mode with cleaned filters reduces outdoor particle entry "
+                "compared with open windows."
+            ),
         )
     return (
         "Est. reduces indoor dust & smog entry",
@@ -125,7 +139,7 @@ def build_impact_context(profile: HouseholdProfile) -> dict[str, dict[str, str]]
     commute_short, commute_basis = estimate_commute_swap_impact(profile.commute, profile.commute_km)
     cooking_short, cooking_basis = estimate_cooking_impact(profile.home.cooking)
     indoor_short, indoor_basis = estimate_indoor_protection_impact(
-        profile.home.purifier, profile.home.ac
+        has_purifier=profile.home.purifier, has_ac=profile.home.ac
     )
     return {
         "commute_swap": {"estimate": commute_short, "basis": commute_basis},

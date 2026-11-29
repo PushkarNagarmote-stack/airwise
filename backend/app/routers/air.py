@@ -20,16 +20,15 @@ def get_air_service(request: Request) -> AirQualityService:
 
 @router.get(
     "/air",
-    response_model=AirReading,
     dependencies=[Depends(require_rate_limit)],
     summary="Fetch live air quality for a city or coordinates",
 )
 async def get_air_quality(
     air_service: Annotated[AirQualityService, Depends(get_air_service)],
-    city: str = Query(default="", max_length=120),
-    locality: str = Query(default="", max_length=120),
-    lat: float | None = Query(default=None, ge=-90.0, le=90.0),
-    lon: float | None = Query(default=None, ge=-180.0, le=180.0),
+    city: Annotated[str, Query(max_length=120)] = "",
+    locality: Annotated[str, Query(max_length=120)] = "",
+    lat: Annotated[float | None, Query(ge=-90.0, le=90.0)] = None,
+    lon: Annotated[float | None, Query(ge=-180.0, le=180.0)] = None,
 ) -> AirReading:
     """Fetch normalized live air quality readings from OpenAQ, CPCB, or labeled fallback."""
     has_city = bool(city.strip())

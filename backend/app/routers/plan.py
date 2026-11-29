@@ -25,7 +25,6 @@ def get_gemini_advisor(request: Request) -> GeminiAdvisor:
 
 @router.post(
     "/plan",
-    response_model=PlanResponse,
     dependencies=[Depends(require_rate_limit)],
     summary="Generate personalized air quality action plan",
 )
